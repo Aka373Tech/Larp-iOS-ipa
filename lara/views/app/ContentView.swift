@@ -15,7 +15,6 @@ struct ContentView: View {
     @State private var showSettings: Bool = false
     @State private var dlingkcache: Bool = false
     @State private var fetchingProfile: Bool = false
-    @State private var showAdvanced: Bool = false
 
     init() {
         globallogger.capture()
@@ -67,8 +66,8 @@ struct ContentView: View {
             List {
                 StatusSection
                 SetupSection
+                RemoteCallSection
                 ActionsSection
-                AdvancedSection
             }
             .navigationTitle("Larp")
             .toolbar {
@@ -324,11 +323,10 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Advanced (RemoteCall + exploit method)
+    // MARK: - RemoteCall
 
-    private var AdvancedSection: some View {
-        Section {
-            DisclosureGroup(isExpanded: $showAdvanced) {
+    private var RemoteCallSection: some View {
+        Section(header: HeaderLabel(text: "RemoteCall", icon: "syringe")) {
                 #if !DISABLE_REMOTECALL
                 // init remotecall
                 LabeledContent(content: {
@@ -383,9 +381,6 @@ struct ContentView: View {
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
-            } label: {
-                HeaderLabel(text: "Advanced", icon: "slider.horizontal.3")
-            }
         }
     }
 }

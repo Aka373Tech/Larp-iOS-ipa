@@ -72,12 +72,12 @@ struct RemoteView: View {
 
     private var homeSnowSection: some View {
         Section {
+            Toggle(L("Snow on"), isOn: $snowOn)
+                .onChange(of: snowOn) { v in applyHomeSnow(enabled: v) }
             sliderRow(L("Density"), $homeSnowDensity, 8...40, 1, "\(Int(homeSnowDensity))")
             sliderRow(L("Flake size"), $homeSnowSize, 2...8, 1, "\(Int(homeSnowSize)) pt")
             sliderRow(L("Fall speed"), $homeSnowSpeed, 25...120, 5, "\(Int(homeSnowSpeed))")
             Toggle(L("Fill whole screen"), isOn: $homeSnowFillScreen)
-            Toggle(L("Snow on"), isOn: $snowOn)
-                .onChange(of: snowOn) { v in applyHomeSnow(enabled: v) }
             if snowOn {
                 Button(L("Apply changes")) { applyHomeSnow(enabled: true) }
             }
@@ -94,6 +94,8 @@ struct RemoteView: View {
 
     private var animeClockSection: some View {
         Section {
+            Toggle(L("Anime clock on"), isOn: $clockOn)
+                .onChange(of: clockOn) { v in applyAnimeClock(enabled: v) }
             Toggle(L("Animated characters"), isOn: $animeClockAnimated)
             Toggle(L("Show seconds"), isOn: $animeClockSeconds)
             sliderRow(L("Size"), $animeClockScale, 0.6...1.6, 0.05, "\(Int((animeClockScale * 100).rounded()))%")
@@ -102,8 +104,6 @@ struct RemoteView: View {
                 ColorPicker(L("Tint color"), selection: colorBinding($animeClockTintHex), supportsOpacity: false)
             }
             sliderRow(L("Vertical offset"), $animeClockOffset, -100...140, 2, "\(Int(animeClockOffset)) pt")
-            Toggle(L("Anime clock on"), isOn: $clockOn)
-                .onChange(of: clockOn) { v in applyAnimeClock(enabled: v) }
             if clockOn {
                 Button(L("Apply changes")) { applyAnimeClock(enabled: true) }
             }
@@ -138,12 +138,12 @@ struct RemoteView: View {
 
     private var statusBarColorsSection: some View {
         Section {
+            Toggle(L("Status bar colors on"), isOn: $colorsOn)
+                .onChange(of: colorsOn) { v in applyStatusBarColors(enabled: v) }
             ColorPicker(L("Wi-Fi"), selection: colorBinding($statusTintWiFi), supportsOpacity: false)
             ColorPicker(L("Cellular signal"), selection: colorBinding($statusTintCellular), supportsOpacity: false)
             ColorPicker(L("5G / LTE"), selection: colorBinding($statusTintNetwork), supportsOpacity: false)
             ColorPicker(L("Battery"), selection: colorBinding($statusTintBattery), supportsOpacity: false)
-            Toggle(L("Status bar colors on"), isOn: $colorsOn)
-                .onChange(of: colorsOn) { v in applyStatusBarColors(enabled: v) }
             if colorsOn {
                 Button(L("Apply changes")) { applyStatusBarColors(enabled: true) }
             }
@@ -162,13 +162,13 @@ struct RemoteView: View {
 
     private var islandGlowSection: some View {
         Section {
+            Toggle(L("Island glow on"), isOn: $glowOn)
+                .onChange(of: glowOn) { v in applyIslandGlow(enabled: v) }
             Toggle(L("Keep glow visible"), isOn: $islandGlowKeepVisible)
             ColorPicker(L("Glow color"), selection: $islandGlowColor, supportsOpacity: false)
             sliderRow(L("Radius"), $islandGlowRadius, 1...40, 1, "\(Int(islandGlowRadius)) pt")
             sliderRow(islandGlowKeepVisible ? L("Minimum intensity") : L("Intensity"),
                       $islandGlowOpacity, 0...1, 0.05, "\(Int(islandGlowOpacity * 100))%")
-            Toggle(L("Island glow on"), isOn: $glowOn)
-                .onChange(of: glowOn) { v in applyIslandGlow(enabled: v) }
             if glowOn {
                 Button(L("Apply changes")) { applyIslandGlow(enabled: true) }
             }
@@ -184,10 +184,6 @@ struct RemoteView: View {
 
     private var statusTimeFormatSection: some View {
         Section {
-            TextField(L("Date format (e.g. HH:mm:ss)"), text: $statusBarTimeFormat)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            Button(L("Use HH:mm:ss")) { statusBarTimeFormat = "HH:mm:ss" }
             Toggle(L("Custom time format on"), isOn: $clockFmtOn)
                 .onChange(of: clockFmtOn) { v in
                     run(v ? "Status Bar Time Format" : "Restore Status Clock") {
@@ -196,6 +192,10 @@ struct RemoteView: View {
                         return result
                     }
                 }
+            TextField(L("Date format (e.g. HH:mm:ss)"), text: $statusBarTimeFormat)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            Button(L("Use HH:mm:ss")) { statusBarTimeFormat = "HH:mm:ss" }
             if clockFmtOn {
                 Button(L("Apply changes")) {
                     run("Status Bar Time Format") {
