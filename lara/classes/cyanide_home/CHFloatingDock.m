@@ -658,6 +658,67 @@ static void floatingdock_refresh_library_pod(uint64_t controller)
 
 static bool floatingdock_recover_session(void);
 
+bool ch_floatingdock_set_options(bool showRecent, bool showLibrary)
+{
+    if (!gFloatingDockApplied && !floatingdock_recover_session()) return false;
+    uint64_t dock = floatingdock_view_controller(gFloatingDockControllerHint);
+    if (!r_is_objc_ptr(dock)) return false;
+
+    uint64_t suggestions = r_responds(dock, "suggestionsViewController")
+        ? r_msg2_main(dock, "suggestionsViewController", 0, 0, 0, 0) : 0;
+    uint64_t model = r_is_objc_ptr(suggestions) && r_responds(suggestions, "suggestionsModel")
+        ? r_msg2_main(suggestions, "suggestionsModel", 0, 0, 0, 0) : 0;
+    if (!r_is_objc_ptr(model) && r_responds(dock, "suggestionsModel")) {
+        model = r_msg2_main(dock, "suggestionsModel", 0, 0, 0, 0);
+    }
+    uint64_t defaults = r_is_objc_ptr(model) && r_responds(model, "floatingDockDefaults")
+        ? r_msg2_main(model, "floatingDockDefaults", 0, 0, 0, 0) : 0;
+    if (!r_is_objc_ptr(defaults) ||
+        !r_responds(defaults, "setRecentsEnabled:") ||
+        !r_responds(defaults, "recentsEnabled") ||
+        !r_responds(defaults, "setAppLibraryEnabled:") ||
+        !r_responds(defaults, "appLibraryEnabled") ||
+        !r_responds(dock, "setLibraryPodIconEnabled:") ||
+        !r_responds(dock, "setLibraryPodIconVisible:")) {
+        ch_logf("[FLOATING-DOCK] Dock option defaults are unavailable on this SpringBoard build\n");
+        return false;
+    }
+
+    // Hiding suggestions.view only hides its artwork: SpringBoard still
+    // reserves the recent-app slots and briefly animates new apps into them.
+    // Change the same model defaults SpringBoard uses for Dock composition.
+    r_msg2_main(defaults, "setRecentsEnabled:", showRecent ? 1 : 0, 0, 0, 0);
+    r_msg2_main(defaults, "setAppLibraryEnabled:", showLibrary ? 1 : 0, 0, 0, 0);
+    if (r_is_objc_ptr(suggestions) && r_responds(suggestions, "view")) {
+        uint64_t suggestionsView = r_msg2_main(suggestions, "view", 0, 0, 0, 0);
+        if (r_is_objc_ptr(suggestionsView) && r_responds(suggestionsView, "setHidden:")) {
+            r_msg2_main(suggestionsView, "setHidden:", 0, 0, 0, 0);
+        }
+    }
+    if (r_responds(model, "_reloadRecentsAndSuggestions")) {
+        r_msg2_main(model, "_reloadRecentsAndSuggestions", 0, 0, 0, 0);
+    }
+    r_msg2_main(dock, "setLibraryPodIconEnabled:", showLibrary ? 1 : 0, 0, 0, 0);
+    r_msg2_main(dock, "setLibraryPodIconVisible:", showLibrary ? 1 : 0, 0, 0, 0);
+    if (r_responds(dock, "_resizeDockForChangedNumberOfIconsAnimated:")) {
+        r_msg2_main(dock, "_resizeDockForChangedNumberOfIconsAnimated:", 0, 0, 0, 0);
+    }
+    if (r_responds(dock, "layoutUserControlledIconListsWithAnimationType:forceRelayout:")) {
+        r_msg2_main(dock, "layoutUserControlledIconListsWithAnimationType:forceRelayout:", 0, 1, 0, 0);
+    }
+    uint64_t dockView = r_responds(dock, "view")
+        ? r_msg2_main(dock, "view", 0, 0, 0, 0) : 0;
+    if (r_is_objc_ptr(dockView)) {
+        r_msg2_main(dockView, "setNeedsLayout", 0, 0, 0, 0);
+        r_msg2_main(dockView, "layoutIfNeeded", 0, 0, 0, 0);
+    }
+    bool recentApplied = (r_msg2_main(defaults, "recentsEnabled", 0, 0, 0, 0) != 0) == showRecent;
+    bool libraryApplied = (r_msg2_main(defaults, "appLibraryEnabled", 0, 0, 0, 0) != 0) == showLibrary;
+    ch_logf("[FLOATING-DOCK] recent=%d (applied=%d) library=%d (applied=%d)\n",
+            showRecent, recentApplied, showLibrary, libraryApplied);
+    return recentApplied && libraryApplied;
+}
+
 bool ch_floatingdock_apply(void)
 {
     if (gFloatingDockApplied) return true;

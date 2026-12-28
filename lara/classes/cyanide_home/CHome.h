@@ -124,6 +124,7 @@ void ch_appswitchergrid_forget(void);
 // iPad Dock (floating dock)
 bool ch_floatingdock_apply(void);
 bool ch_floatingdock_relayout(void);
+bool ch_floatingdock_set_options(bool showRecent, bool showLibrary);
 bool ch_floatingdock_has_state(void);
 bool ch_floatingdock_stop(void);
 void ch_floatingdock_forget(void);
