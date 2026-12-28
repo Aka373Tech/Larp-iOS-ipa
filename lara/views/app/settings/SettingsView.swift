@@ -57,7 +57,7 @@ struct SettingsView: View {
             List {
                 Section(header: HeaderLabel(text: "About", icon: "info.circle")) {
                     AppInfoCell()
-                    NavigationLink("Credits", destination: CreditsView())
+                    NavigationLink(L("Credits"), destination: CreditsView())
                 }
 
                 Section(header: HeaderLabel(text: "Profile", icon: "arrow.triangle.2.circlepath")) {
@@ -76,22 +76,25 @@ struct SettingsView: View {
                         }
                     } label: {
                         HStack {
-                            Text("Refresh profile")
+                            Text(L("Refresh profile"))
                             Spacer()
                             if refreshingProfile { ProgressView() }
                         }
                     }
                     .disabled(refreshingProfile)
                 }
-                
-                Section(header: HeaderLabel(text: "Exploit", icon: "ant")) {
+
+                Section {
                     Picker("", selection: $selectedMethod) {
                         ForEach(method.allCases, id: \.self) { method in
                             Text(L(method.rawValue)).tag(method)
                         }
                     }
                     .pickerStyle(.segmented)
-                    
+                } header: {
+                    HeaderLabel(text: "Exploit", icon: "ant")
+                } footer: {
+                    Text(L("Hybrid works for most devices. VFS and SBX are separate techniques — only switch if setup keeps failing."))
                 }
                 
                 Section(header: HeaderLabel(text: "Language", icon: "globe"), footer: Text("Changes take effect after restarting Larp.")) {
@@ -140,16 +143,16 @@ struct SettingsView: View {
                         } label: {
                             if dlingkcache {
                                 HStack {
-                                    Text("Fetching Kernelcache...")
+                                    Text(L("Fetching Kernelcache..."))
                                     Spacer()
                                     ProgressView()
                                 }
                             } else {
-                                Text("Fetch Kernelcache")
+                                Text(L("Fetch Kernelcache"))
                             }
                         }
                         .disabled(dlingkcache || !mgr.dsready)
-                               
+
                         LabeledContent(content: {
                             Button(action: {
                                 showkcachetips.toggle()
@@ -157,14 +160,14 @@ struct SettingsView: View {
                                 Image(systemName: "info.circle")
                             }
                         }) {
-                            Button("Import Kernelcache", action: {
+                            Button(L("Import Kernelcache"), action: {
                                 guard !importingkcache else { return }
                                 showkcacheimport = true
                             })
                             .disabled(dlingkcache || importingkcache)
                         }
                     } else {
-                        Button("Remove Kernelcache", action: {
+                        Button(L("Remove Kernelcache"), action: {
                             Alertinator.shared.alert(title: "Clear Kernelcache Data?", body: "This will delete all kernelcache data and remove saved offsets. You will have to refetch the data to use lara again.", actionLabel: "Confirm", action: {
                                 clearKcacheData()
                             })
@@ -218,7 +221,7 @@ struct SettingsView: View {
                 }
                 
                 Section(header: HeaderLabel(text: "App", icon: "gearshape"), footer: Text("If keep alive is enabled, the app will continue running even if it is minimized.")) {
-                    Toggle("Keep Alive", isOn: $keepAlive)
+                    Toggle(L("Keep Alive"), isOn: $keepAlive)
                         .onChange(of: keepAlive) { _ in
                             if keepAlive {
                                 if !kaenabled { toggleka() }
@@ -229,19 +232,19 @@ struct SettingsView: View {
                 }
                 
                 Section(header: HeaderLabel(text: "File Manager", icon: "folder"), footer: Text("Display Mode lets you change the way app folders get displayed in the file manager.")) {
-                    Picker("Display Mode", selection: $selectedFMAppsDisplayMode) {
+                    Picker(L("Display Mode"), selection: $selectedFMAppsDisplayMode) {
                         ForEach(fmAppsDisplayMode.allCases, id: \.self) { mode in
                             Text(L(mode.rawValue)).tag(mode)
                         }
                     }
                     .pickerStyle(.menu)
-                    Toggle("Recursive Search in File Manager", isOn: $fmRecursiveSearch)
-                    Toggle("Show File Manager in Tabs", isOn: $showFMInTabs)
+                    Toggle(L("Recursive Search in File Manager"), isOn: $fmRecursiveSearch)
+                    Toggle(L("Show File Manager in Tabs"), isOn: $showFMInTabs)
                 }
                 
                 #if !DISABLE_REMOTECALL
                 Section(header: HeaderLabel(text: "RemoteCall", icon: "syringe")) {
-                    Toggle("Stash KRW primitives", isOn: $stashKRW)
+                    Toggle(L("Stash KRW primitives"), isOn: $stashKRW)
                         .onChange(of: stashKRW) { enabled in
                             if enabled && isIOS16() {
                                 Alertinator.shared.alert(
@@ -251,7 +254,7 @@ struct SettingsView: View {
                             }
                         }
                     if isIOS16() {
-                        Toggle("Keep SpringBoard RemoteCall alive in background", isOn: $keepSpringBoardRemoteCallAliveIOS16)
+                        Toggle(L("Keep SpringBoard RemoteCall alive in background"), isOn: $keepSpringBoardRemoteCallAliveIOS16)
                         Text("Warning: If Lara exits while RemoteCall is active, SpringBoard may respring.")
                             .font(.footnote.weight(.semibold))
                             .foregroundColor(.red)
@@ -277,21 +280,21 @@ struct SettingsView: View {
                         } label: {
                             if stashingKRWNow {
                                 HStack {
-                                    Text("Stashing KRW to launchd...")
+                                    Text(L("Stashing KRW to launchd..."))
                                     Spacer()
                                     ProgressView()
                                 }
                             } else {
-                                Text("Stash KRW to launchd now")
+                                Text(L("Stash KRW to launchd now"))
                             }
                         }
                         .disabled(!mgr.dsready || mgr.rcrunning || stashingKRWNow)
                     }
-                    Toggle("Allow >10 dock icons", isOn: $rcDockUnlimited)
+                    Toggle(L("Allow >10 dock icons"), isOn: $rcDockUnlimited)
                 }
                 #endif
             }
-            .navigationTitle("Settings")
+            .navigationTitle(L("Settings"))
             .fileImporter(isPresented: $showkcacheimport, allowedContentTypes: [.data], allowsMultipleSelection: false) { result in
                 switch result {
                 case .success(let urls):

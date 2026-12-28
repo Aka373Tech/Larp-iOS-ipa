@@ -43,338 +43,410 @@ struct RemoteView: View {
     @AppStorage("homeSnowFillScreen") private var homeSnowFillScreen = true
     @State private var homeSnowResult = ""
 
+    // UI-only enable switches. They drive the existing apply* helpers; the
+    // underlying parameters are still persisted in the @AppStorage keys above.
+    @State private var snowOn = false
+    @State private var clockOn = false
+    @State private var glowOn = false
+    @State private var colorsOn = false
+    @State private var clockFmtOn = false
+
     private var dockMaxColumns: Int { rcdockunlimited ? 50 : 10 }
 
     var body: some View {
         List {
             homeSnowSection
-            Section {
-                Toggle("Animated characters", isOn: $animeClockAnimated)
-                Toggle("Show seconds", isOn: $animeClockSeconds)
-                Text("Size: \(Int((animeClockScale * 100).rounded()))%")
-                Slider(value: $animeClockScale, in: 0.6...1.6, step: 0.05)
-                Toggle("Tint characters", isOn: $animeClockTintEnabled)
-                if animeClockTintEnabled {
-                    ColorPicker("Tint color", selection: colorBinding($animeClockTintHex), supportsOpacity: false)
-                }
-                Text("Vertical offset: \(Int(animeClockOffset)) pt")
-                Slider(value: $animeClockOffset, in: -100...140, step: 2)
-                Button("Apply Anime Clock") {
-                    applyAnimeClock(enabled: true)
-                }
-                Button("Restore Stock Clock") {
-                    applyAnimeClock(enabled: false)
-                }
-                if !animeClockResult.isEmpty { Text(animeClockResult).font(.footnote).textSelection(.enabled) }
-            } header: { Text("Anime Clock") }
-              footer: { Text("Animated lock-screen characters with optional seconds and adjustable size, position, and tint. Keeps your date. Apply, then lock the phone. Artwork: tr3tol/FlexClock; original artists retain their rights.") }
-              .disabled(!mgr.rcready || running)
-            Section {
-                Button("Arm Shake Toggle") {
-                    run("Shake Toggle") { lara_gravity_toggle(mgr.sbProc) ?? "No result" }
-                }
-                Button("Restore Icons") {
-                    run("Restore Icons") { lara_gravity(mgr.sbProc, false, 1.0, 0.35) ?? "No result" }
-                }
-            } header: { Text("Gravity") }
-              footer: { Text("Arm Shake Toggle to drop and smoothly restore icons with separate shakes. Wait a second between shakes. Restore Icons turns off physics and motion monitoring.") }
-              .disabled(!mgr.rcready || running)
+            animeClockSection
+            gravitySection
             statusBarColorsSection
-            Section {
-                Toggle("Keep glow visible", isOn: $islandGlowKeepVisible)
-                ColorPicker("Glow color", selection: $islandGlowColor, supportsOpacity: false)
-                VStack(alignment: .leading) {
-                    Text("Radius: \(Int(islandGlowRadius)) pt")
-                    Slider(value: $islandGlowRadius, in: 1...40, step: 1)
-                }
-                VStack(alignment: .leading) {
-                    Text("\(islandGlowKeepVisible ? "Minimum intensity" : "Intensity"): \(Int(islandGlowOpacity * 100))%")
-                    Slider(value: $islandGlowOpacity, in: 0...1, step: 0.05)
-                }
-                Button("Apply Glow") { applyIslandGlow(enabled: true) }
-                Button("Restore Original Shadow") { applyIslandGlow(enabled: false) }
-            } header: {
-                Text("Dynamic Island Glow")
-            } footer: {
-                Text("Choose the glow color, softness, and intensity. Keep glow visible maintains the effect while the Island changes shape. Disable other Island glow effects first.")
+            islandGlowSection
+            statusTimeFormatSection
+            layoutSection
+            euSection
+            extrasSection
+        }
+        .navigationTitle(Text(L("Effects")))
+    }
+
+    // MARK: - Home Screen Snow
+
+    private var homeSnowSection: some View {
+        Section {
+            sliderRow(L("Density"), $homeSnowDensity, 8...40, 1, "\(Int(homeSnowDensity))")
+            sliderRow(L("Flake size"), $homeSnowSize, 2...8, 1, "\(Int(homeSnowSize)) pt")
+            sliderRow(L("Fall speed"), $homeSnowSpeed, 25...120, 5, "\(Int(homeSnowSpeed))")
+            Toggle(L("Fill whole screen"), isOn: $homeSnowFillScreen)
+            Toggle(L("Snow on"), isOn: $snowOn)
+                .onChange(of: snowOn) { v in applyHomeSnow(enabled: v) }
+            if snowOn {
+                Button(L("Apply changes")) { applyHomeSnow(enabled: true) }
             }
-            .disabled(!mgr.rcready || running)
-            Section {
-                TextField("Date format (e.g. HH:mm:ss)", text: $statusBarTimeFormat)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                Button("Use HH:mm:ss") { statusBarTimeFormat = "HH:mm:ss" }
-                Button("Apply Time Format") {
+            if !homeSnowResult.isEmpty { Text(homeSnowResult).font(.footnote) }
+        } header: {
+            HeaderLabel(text: "Home Screen Snow", icon: "snowflake")
+        } footer: {
+            Text("Fill whole screen spawns flakes throughout the screen; turn it off for snowfall from the top. Snow does not block touches. Apply, then return Home. Particle density is limited automatically. Turn the switch off to stop the effect; reapply after a respring.")
+        }
+        .disabled(!mgr.rcready || running)
+    }
+
+    // MARK: - Anime Clock
+
+    private var animeClockSection: some View {
+        Section {
+            Toggle(L("Animated characters"), isOn: $animeClockAnimated)
+            Toggle(L("Show seconds"), isOn: $animeClockSeconds)
+            sliderRow(L("Size"), $animeClockScale, 0.6...1.6, 0.05, "\(Int((animeClockScale * 100).rounded()))%")
+            Toggle(L("Tint characters"), isOn: $animeClockTintEnabled)
+            if animeClockTintEnabled {
+                ColorPicker(L("Tint color"), selection: colorBinding($animeClockTintHex), supportsOpacity: false)
+            }
+            sliderRow(L("Vertical offset"), $animeClockOffset, -100...140, 2, "\(Int(animeClockOffset)) pt")
+            Toggle(L("Anime clock on"), isOn: $clockOn)
+                .onChange(of: clockOn) { v in applyAnimeClock(enabled: v) }
+            if clockOn {
+                Button(L("Apply changes")) { applyAnimeClock(enabled: true) }
+            }
+            if !animeClockResult.isEmpty { Text(animeClockResult).font(.footnote).textSelection(.enabled) }
+        } header: {
+            HeaderLabel(text: "Anime Clock", icon: "clock")
+        } footer: {
+            Text("Animated lock-screen characters with optional seconds and adjustable size, position, and tint. Keeps your date. Turn on, then lock the phone. Artwork: tr3tol/FlexClock; original artists retain their rights.")
+        }
+        .disabled(!mgr.rcready || running)
+    }
+
+    // MARK: - Gravity
+
+    private var gravitySection: some View {
+        Section {
+            Button(L("Arm Shake Toggle")) {
+                run("Shake Toggle") { lara_gravity_toggle(mgr.sbProc) ?? "No result" }
+            }
+            Button(L("Restore Icons")) {
+                run("Restore Icons") { lara_gravity(mgr.sbProc, false, 1.0, 0.35) ?? "No result" }
+            }
+        } header: {
+            HeaderLabel(text: "Gravity", icon: "arrow.down.to.line")
+        } footer: {
+            Text("Arm Shake Toggle to drop and smoothly restore icons with separate shakes. Wait a second between shakes. Restore Icons turns off physics and motion monitoring.")
+        }
+        .disabled(!mgr.rcready || running)
+    }
+
+    // MARK: - Status Bar Colors
+
+    private var statusBarColorsSection: some View {
+        Section {
+            ColorPicker(L("Wi-Fi"), selection: colorBinding($statusTintWiFi), supportsOpacity: false)
+            ColorPicker(L("Cellular signal"), selection: colorBinding($statusTintCellular), supportsOpacity: false)
+            ColorPicker(L("5G / LTE"), selection: colorBinding($statusTintNetwork), supportsOpacity: false)
+            ColorPicker(L("Battery"), selection: colorBinding($statusTintBattery), supportsOpacity: false)
+            Toggle(L("Status bar colors on"), isOn: $colorsOn)
+                .onChange(of: colorsOn) { v in applyStatusBarColors(enabled: v) }
+            if colorsOn {
+                Button(L("Apply changes")) { applyStatusBarColors(enabled: true) }
+            }
+            if !statusColorsResult.isEmpty {
+                Text(statusColorsResult).font(.footnote).textSelection(.enabled)
+            }
+        } header: {
+            HeaderLabel(text: "Status Bar Colors", icon: "paintpalette")
+        } footer: {
+            Text("Colors apply to the SpringBoard status bar on the Home Screen. Battery percentage keeps its system appearance. Turn off to remove the custom colors.")
+        }
+        .disabled(!mgr.rcready || running)
+    }
+
+    // MARK: - Dynamic Island Glow
+
+    private var islandGlowSection: some View {
+        Section {
+            Toggle(L("Keep glow visible"), isOn: $islandGlowKeepVisible)
+            ColorPicker(L("Glow color"), selection: $islandGlowColor, supportsOpacity: false)
+            sliderRow(L("Radius"), $islandGlowRadius, 1...40, 1, "\(Int(islandGlowRadius)) pt")
+            sliderRow(islandGlowKeepVisible ? L("Minimum intensity") : L("Intensity"),
+                      $islandGlowOpacity, 0...1, 0.05, "\(Int(islandGlowOpacity * 100))%")
+            Toggle(L("Island glow on"), isOn: $glowOn)
+                .onChange(of: glowOn) { v in applyIslandGlow(enabled: v) }
+            if glowOn {
+                Button(L("Apply changes")) { applyIslandGlow(enabled: true) }
+            }
+        } header: {
+            HeaderLabel(text: "Dynamic Island Glow", icon: "capsule")
+        } footer: {
+            Text("Choose the glow color, softness, and intensity. Keep glow visible maintains the effect while the Island changes shape. Disable other Island glow effects first.")
+        }
+        .disabled(!mgr.rcready || running)
+    }
+
+    // MARK: - Status Bar Time Format
+
+    private var statusTimeFormatSection: some View {
+        Section {
+            TextField(L("Date format (e.g. HH:mm:ss)"), text: $statusBarTimeFormat)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            Button(L("Use HH:mm:ss")) { statusBarTimeFormat = "HH:mm:ss" }
+            Toggle(L("Custom time format on"), isOn: $clockFmtOn)
+                .onChange(of: clockFmtOn) { v in
+                    run(v ? "Status Bar Time Format" : "Restore Status Clock") {
+                        let result = lara_status_clock(mgr.sbProc, v, statusBarTimeFormat) ?? "No result"
+                        DispatchQueue.main.async { statusClockResult = result }
+                        return result
+                    }
+                }
+            if clockFmtOn {
+                Button(L("Apply changes")) {
                     run("Status Bar Time Format") {
                         let result = lara_status_clock(mgr.sbProc, true, statusBarTimeFormat) ?? "No result"
                         DispatchQueue.main.async { statusClockResult = result }
                         return result
                     }
                 }
-                Button("Restore Time Format") {
-                    run("Restore Status Clock") {
-                        let result = lara_status_clock(mgr.sbProc, false, statusBarTimeFormat) ?? "No result"
-                        DispatchQueue.main.async { statusClockResult = result }
-                        return result
-                    }
-                }
-                if !statusClockResult.isEmpty {
-                    Text(statusClockResult).font(.footnote).textSelection(.enabled)
-                }
-            } header: {
-                Text("Status Bar Time Format")
-            } footer: {
-                Text("Formats with seconds refresh every second in SpringBoard. Restore stops the timer and returns the original format. Reapply after respring. Status bars inside apps may use their own clock.")
             }
-            .disabled(!mgr.rcready || running)
-
-            Section {
-                Button {
-                    run("Hide Icon Labels") {
-                        let hidden = hide_icon_labels(mgr.sbProc)
-                        return "hide_icon_labels() -> \(hidden)"
-                    }
-                } label: {
-                    Text("Hide Icon Labels")
-                }
-            } header: {
-                Text("SpringBoard")
+            if !statusClockResult.isEmpty {
+                Text(statusClockResult).font(.footnote).textSelection(.enabled)
             }
-
-            Section {
-                Stepper(value: $hsColumns, in: 1...10) {
-                    HStack {
-                        Text("Home screen columns")
-                        Spacer()
-                        Text("\(hsColumns)")
-                            .foregroundColor(.secondary)
-                            .monospacedDigit()
-                    }
-                }
-                
-                Stepper(value: $hsRows, in: 1...10) {
-                    HStack {
-                        Text("Home screen rows")
-                        Spacer()
-                        Text("\(hsRows)")
-                            .foregroundColor(.secondary)
-                            .monospacedDigit()
-                    }
-                }
-
-                Button {
-                    run("Patch Home Screen Grid \(hsColumns)x\(hsRows)") {
-                        return patch_homescreen_grid(mgr.sbProc, Int32(hsColumns), Int32(hsRows))
-                            ? "patch_homescreen_grid(\(hsColumns), \(hsRows)) -> ok"
-                            : "patch_homescreen_grid(\(hsColumns), \(hsRows)) -> failed"
-                    }
-                } label: {
-                    Text("Apply Home Screen Grid")
-                }
-            }
-
-            Section {
-                Stepper(value: $columns, in: 1...dockMaxColumns) {
-                    HStack {
-                        Text("Dock columns")
-                        Spacer()
-                        Text("\(columns)")
-                            .foregroundColor(.secondary)
-                            .monospacedDigit()
-                    }
-                }
-                .onChange(of: rcdockunlimited) { _ in
-                    if !rcdockunlimited, columns > 10 {
-                        columns = 10
-                    }
-                }
-
-                Button {
-                    run("Apply Dock Columns=\(columns)") {
-                        let result = set_dock_icon_count(mgr.sbProc, Int32(columns))
-                        return result == 0
-                            ? "set_dock_icon_count(\(columns)) -> ok"
-                            : "set_dock_icon_count(\(columns)) -> failed (\(result))"
-                    }
-                } label: {
-                    Text("Apply Dock Columns")
-                }
-            }
-
-            Section {
-                Button {
-                    run("Enable Upside Down") {
-                        let result = enable_upside_down(mgr.sbProc)
-                        return result == 0
-                            ? "enable_upside_down() -> ok"
-                            : "enable_upside_down() -> failed (\(result))"
-                    }
-                } label: {
-                    Text("Enable Upside Down")
-                }
-            }
-
-
-            Section {
-                Button {
-                    run("Enable Grid App Switcher") {
-                        let result = enable_grid_app_switcher(mgr.sbProc)
-                        return result == 0
-                            ? "enable_grid_app_switcher() -> ok"
-                            : "enable_grid_app_switcher() -> failed (\(result))"
-                    }
-                } label: {
-                    Text("Enable Grid App Switcher (Broken animation)")
-                }
-                
-            }
-
-            if #available(iOS 17.4, *) {
-                Section {
-                    Button {
-                        mgr.rcinitDaemon(serviceName: "com.apple.xpc.amsaccountsd", process: "amsaccountsd", migbypass: false) { proc in
-                            guard let proc else {
-                                mgr.logmsg("rc init failed")
-                                return
-                            }
-                            mgr.logmsg("rc init succeeded!")
-                            mgr.eligibilitystate = euenabler_overwrite_eligibility(proc) == 0
-                            mgr.logmsg("overwrite_eligibility() returned: \(mgr.eligibilitystate! ? "success" : "failure")")
-                            proc.destroy()
-                        }
-                    } label: {
-                        HStack {
-                            Text("Overwrite eligibility (one time setup)")
-                            if let state = mgr.eligibilitystate {
-                                Spacer()
-                                if state {
-                                    Image(systemName: "checkmark.circle")
-                                        .foregroundColor(.green)
-                                } else {
-                                    Image(systemName: "xmark.circle")
-                                        .foregroundColor(.red)
-                                }
-                            }
-                        }
-                    }
-                    .disabled(mgr.eligibilitystate ?? false)
-                    
-                    Button {
-                        mgr.eu1progress = 0.0
-                        mgr.eu2progress = 0.0
-                        mgr.eu1running = true
-                        mgr.eu2running = true
-                        mgr.rcinitDaemon(serviceName: "com.apple.managedappdistributiond.xpc", process: "managedappdistributiond", migbypass: false) { proc in
-                            guard let proc else {
-                                mgr.logmsg("rc init failed")
-                                mgr.eu1running = false
-                                return
-                            }
-                            mgr.logmsg("rc init succeeded!")
-                            euenabler_override_country_code(proc) { progress in
-                                DispatchQueue.main.async {
-                                    self.mgr.eu1progress = progress
-                                }
-                            }
-                            proc.destroy()
-                            DispatchQueue.main.async {
-                                mgr.eu1running = false
-                            }
-                        }
-                        // fix unable to load app info
-                        mgr.rcinitDaemon(serviceName: "com.apple.appstorecomponentsd.xpc", process: "appstorecomponentsd", migbypass: false) { proc in
-                            guard let proc else {
-                                mgr.logmsg("rc init failed")
-                                mgr.eu2running = false
-                                return
-                            }
-                            mgr.logmsg("rc init succeeded!")
-                            euenabler_override_country_code(proc) { progress in
-                                DispatchQueue.main.async {
-                                    self.mgr.eu2progress = progress
-                                }
-                            }
-                            proc.destroy()
-                            DispatchQueue.main.async {
-                                mgr.eu2running = false
-                            }
-                        }
-                    } label: {
-                        HStack {
-                            if mgr.eu1running || mgr.eu2running {
-                                ProgressView(value: (mgr.eu1progress + mgr.eu2progress)/2)
-                                    .progressViewStyle(.circular)
-                                    .frame(width: 18, height: 18)
-                                Text("Running...")
-                                Spacer()
-                                Text("\(Int((mgr.eu1progress + mgr.eu2progress)/2 * 100))%")
-                            } else {
-                                Text("Enable Spoof EU Region")
-                                Spacer()
-                                if mgr.eu1progress + mgr.eu2progress == 2 {
-                                    Image(systemName: "checkmark.circle")
-                                        .foregroundColor(.green)
-                                } else if mgr.dsattempted && mgr.dsfailed {
-                                    Image(systemName: "xmark.circle")
-                                        .foregroundColor(.red)
-                                }
-                            }
-                        }
-                    }
-                    .disabled(mgr.eu1running || mgr.eu2running || mgr.eu1progress+mgr.eu2progress == 2)
-                } footer: {
-                    Text("Enables installing of EU/Japan Marketplace apps.")
-                }
-                .disabled(isdebugged() || mgr.rcrunning || !mgr.rcready)
-            }
-            
-            Section {
-                Button {
-                    if mgr.ytProc == nil {
-                        mgr.ytProc = RemoteCall(process: "youtube", useMigFilterBypass: false)
-                    }
-                    if let yt = mgr.ytProc {
-                        youtube_tweak(yt)
-                    } else {
-                        mgr.logmsg("(rc) youtube remote call failed")
-                    }
-                } label: {
-                    Text("Generic Youtube Tweaks")
-                }
-                .disabled(!mgr.rcready)
-            }
-            
-            Section {
-                Button {
-                    _ = mgr.rccall(name: "exit", args: [0], timeout: 100)
-                } label: {
-                    Text("Respring")
-                }
-                .disabled(!mgr.rcready)
-            } header: {
-                Text("Tools")
-            }
-            
+        } header: {
+            HeaderLabel(text: "Status Bar Time Format", icon: "clock.badge")
+        } footer: {
+            Text("Formats with seconds refresh every second in SpringBoard. Turn off to stop the timer and return the original format. Reapply after respring. Status bars inside apps may use their own clock.")
         }
-        .navigationTitle(Text("Tweaks"))
-
+        .disabled(!mgr.rcready || running)
     }
 
-    private var homeSnowSection: some View {
+    // MARK: - Layout (SpringBoard / Home Screen)
+
+    private var layoutSection: some View {
         Section {
-            Toggle("Fill whole screen", isOn: $homeSnowFillScreen)
-            Text("Density: \(Int(homeSnowDensity))")
-            Slider(value: $homeSnowDensity, in: 8...40, step: 1)
-            Text("Flake size: \(Int(homeSnowSize)) pt")
-            Slider(value: $homeSnowSize, in: 2...8, step: 1)
-            Text("Fall speed: \(Int(homeSnowSpeed))")
-            Slider(value: $homeSnowSpeed, in: 25...120, step: 5)
-            Button("Apply Snow") { applyHomeSnow(enabled: true) }
-            Button("Remove Snow") { applyHomeSnow(enabled: false) }
-            if !homeSnowResult.isEmpty { Text(homeSnowResult).font(.footnote) }
-        } header: { Text("Home Screen Snow") }
-          footer: { Text("Fill whole screen spawns flakes throughout the screen; turn it off for snowfall from the top. Snow does not block touches. Apply, then return Home. Particle density is limited automatically. Remove Snow stops the effect; reapply after a respring.") }
-          .disabled(!mgr.rcready || running)
+            Button {
+                run("Hide Icon Labels") {
+                    let hidden = hide_icon_labels(mgr.sbProc)
+                    return "hide_icon_labels() -> \(hidden)"
+                }
+            } label: {
+                Text(L("Hide Icon Labels"))
+            }
+
+            Stepper(value: $hsColumns, in: 1...10) {
+                HStack {
+                    Text(L("Home screen columns"))
+                    Spacer()
+                    Text("\(hsColumns)").foregroundColor(.secondary).monospacedDigit()
+                }
+            }
+            Stepper(value: $hsRows, in: 1...10) {
+                HStack {
+                    Text(L("Home screen rows"))
+                    Spacer()
+                    Text("\(hsRows)").foregroundColor(.secondary).monospacedDigit()
+                }
+            }
+            Button {
+                run("Patch Home Screen Grid \(hsColumns)x\(hsRows)") {
+                    return patch_homescreen_grid(mgr.sbProc, Int32(hsColumns), Int32(hsRows))
+                        ? "patch_homescreen_grid(\(hsColumns), \(hsRows)) -> ok"
+                        : "patch_homescreen_grid(\(hsColumns), \(hsRows)) -> failed"
+                }
+            } label: {
+                Text(L("Apply Home Screen Grid"))
+            }
+
+            Stepper(value: $columns, in: 1...dockMaxColumns) {
+                HStack {
+                    Text(L("Dock columns"))
+                    Spacer()
+                    Text("\(columns)").foregroundColor(.secondary).monospacedDigit()
+                }
+            }
+            .onChange(of: rcdockunlimited) { _ in
+                if !rcdockunlimited, columns > 10 {
+                    columns = 10
+                }
+            }
+            Button {
+                run("Apply Dock Columns=\(columns)") {
+                    let result = set_dock_icon_count(mgr.sbProc, Int32(columns))
+                    return result == 0
+                        ? "set_dock_icon_count(\(columns)) -> ok"
+                        : "set_dock_icon_count(\(columns)) -> failed (\(result))"
+                }
+            } label: {
+                Text(L("Apply Dock Columns"))
+            }
+
+            Button {
+                run("Enable Upside Down") {
+                    let result = enable_upside_down(mgr.sbProc)
+                    return result == 0
+                        ? "enable_upside_down() -> ok"
+                        : "enable_upside_down() -> failed (\(result))"
+                }
+            } label: {
+                Text(L("Enable Upside Down"))
+            }
+
+            Button {
+                run("Enable Grid App Switcher") {
+                    let result = enable_grid_app_switcher(mgr.sbProc)
+                    return result == 0
+                        ? "enable_grid_app_switcher() -> ok"
+                        : "enable_grid_app_switcher() -> failed (\(result))"
+                }
+            } label: {
+                Text(L("Enable Grid App Switcher (Broken animation)"))
+            }
+        } header: {
+            HeaderLabel(text: "Layout", icon: "square.grid.3x3")
+        }
+        .disabled(!mgr.rcready || running)
+    }
+
+    // MARK: - EU / Japan marketplace
+
+    @ViewBuilder private var euSection: some View {
+        if #available(iOS 17.4, *) {
+            Section {
+                Button {
+                    mgr.rcinitDaemon(serviceName: "com.apple.xpc.amsaccountsd", process: "amsaccountsd", migbypass: false) { proc in
+                        guard let proc else {
+                            mgr.logmsg("rc init failed")
+                            return
+                        }
+                        mgr.logmsg("rc init succeeded!")
+                        mgr.eligibilitystate = euenabler_overwrite_eligibility(proc) == 0
+                        mgr.logmsg("overwrite_eligibility() returned: \(mgr.eligibilitystate! ? "success" : "failure")")
+                        proc.destroy()
+                    }
+                } label: {
+                    HStack {
+                        Text(L("Overwrite eligibility (one time setup)"))
+                        if let state = mgr.eligibilitystate {
+                            Spacer()
+                            if state {
+                                Image(systemName: "checkmark.circle").foregroundColor(.green)
+                            } else {
+                                Image(systemName: "xmark.circle").foregroundColor(.red)
+                            }
+                        }
+                    }
+                }
+                .disabled(mgr.eligibilitystate ?? false)
+
+                Button {
+                    mgr.eu1progress = 0.0
+                    mgr.eu2progress = 0.0
+                    mgr.eu1running = true
+                    mgr.eu2running = true
+                    mgr.rcinitDaemon(serviceName: "com.apple.managedappdistributiond.xpc", process: "managedappdistributiond", migbypass: false) { proc in
+                        guard let proc else {
+                            mgr.logmsg("rc init failed")
+                            mgr.eu1running = false
+                            return
+                        }
+                        mgr.logmsg("rc init succeeded!")
+                        euenabler_override_country_code(proc) { progress in
+                            DispatchQueue.main.async {
+                                self.mgr.eu1progress = progress
+                            }
+                        }
+                        proc.destroy()
+                        DispatchQueue.main.async {
+                            mgr.eu1running = false
+                        }
+                    }
+                    // fix unable to load app info
+                    mgr.rcinitDaemon(serviceName: "com.apple.appstorecomponentsd.xpc", process: "appstorecomponentsd", migbypass: false) { proc in
+                        guard let proc else {
+                            mgr.logmsg("rc init failed")
+                            mgr.eu2running = false
+                            return
+                        }
+                        mgr.logmsg("rc init succeeded!")
+                        euenabler_override_country_code(proc) { progress in
+                            DispatchQueue.main.async {
+                                self.mgr.eu2progress = progress
+                            }
+                        }
+                        proc.destroy()
+                        DispatchQueue.main.async {
+                            mgr.eu2running = false
+                        }
+                    }
+                } label: {
+                    HStack {
+                        if mgr.eu1running || mgr.eu2running {
+                            ProgressView(value: (mgr.eu1progress + mgr.eu2progress)/2)
+                                .progressViewStyle(.circular)
+                                .frame(width: 18, height: 18)
+                            Text(L("Running..."))
+                            Spacer()
+                            Text("\(Int((mgr.eu1progress + mgr.eu2progress)/2 * 100))%")
+                        } else {
+                            Text(L("Enable Spoof EU Region"))
+                            Spacer()
+                            if mgr.eu1progress + mgr.eu2progress == 2 {
+                                Image(systemName: "checkmark.circle").foregroundColor(.green)
+                            } else if mgr.dsattempted && mgr.dsfailed {
+                                Image(systemName: "xmark.circle").foregroundColor(.red)
+                            }
+                        }
+                    }
+                }
+                .disabled(mgr.eu1running || mgr.eu2running || mgr.eu1progress+mgr.eu2progress == 2)
+            } header: {
+                HeaderLabel(text: "EU / Japan Marketplace", icon: "globe")
+            } footer: {
+                Text("Enables installing of EU/Japan Marketplace apps.")
+            }
+            .disabled(isdebugged() || mgr.rcrunning || !mgr.rcready)
+        }
+    }
+
+    // MARK: - Extras (YouTube + Respring)
+
+    private var extrasSection: some View {
+        Section {
+            Button {
+                if mgr.ytProc == nil {
+                    mgr.ytProc = RemoteCall(process: "youtube", useMigFilterBypass: false)
+                }
+                if let yt = mgr.ytProc {
+                    youtube_tweak(yt)
+                } else {
+                    mgr.logmsg("(rc) youtube remote call failed")
+                }
+            } label: {
+                Text(L("Generic Youtube Tweaks"))
+            }
+            .disabled(!mgr.rcready)
+
+            Button {
+                _ = mgr.rccall(name: "exit", args: [0], timeout: 100)
+            } label: {
+                Text(L("Respring"))
+            }
+            .disabled(!mgr.rcready)
+        } header: {
+            HeaderLabel(text: "Tools", icon: "wrench.and.screwdriver")
+        }
+    }
+
+    // MARK: - Small helpers
+
+    @ViewBuilder
+    private func sliderRow(_ title: String, _ value: Binding<Double>,
+                           _ range: ClosedRange<Double>, _ step: Double,
+                           _ caption: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(caption).foregroundColor(.secondary).monospacedDigit()
+            }
+            Slider(value: value, in: range, step: step)
+        }
     }
 
     private func applyHomeSnow(enabled: Bool) {
@@ -393,25 +465,6 @@ struct RemoteView: View {
         } onComplete: { result in
             animeClockResult = isRemoteCallFailure(result) ? "Could not update the clock." : enabled ? "Clock applied." : "Stock clock restored."
         }
-    }
-
-    private var statusBarColorsSection: some View {
-        Section {
-            ColorPicker("Wi-Fi", selection: colorBinding($statusTintWiFi), supportsOpacity: false)
-            ColorPicker("Cellular signal", selection: colorBinding($statusTintCellular), supportsOpacity: false)
-            ColorPicker("5G / LTE", selection: colorBinding($statusTintNetwork), supportsOpacity: false)
-            ColorPicker("Battery", selection: colorBinding($statusTintBattery), supportsOpacity: false)
-            Button("Apply Status Bar Colors") { applyStatusBarColors(enabled: true) }
-            Button("Restore Status Bar Colors") { applyStatusBarColors(enabled: false) }
-            if !statusColorsResult.isEmpty {
-                Text(statusColorsResult).font(.footnote).textSelection(.enabled)
-            }
-        } header: {
-            Text("Status Bar Colors")
-        } footer: {
-            Text("Colors apply to the SpringBoard status bar on the Home Screen. Battery percentage keeps its system appearance. Restore removes the custom colors.")
-        }
-        .disabled(!mgr.rcready || running)
     }
 
     private func colorBinding(_ hex: Binding<String>) -> Binding<Color> {

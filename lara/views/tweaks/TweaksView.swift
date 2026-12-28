@@ -9,92 +9,146 @@ import SwiftUI
 
 struct TweaksView: View {
     @ObservedObject var mgr: laramgr
-    
+
     var body: some View {
         NavigationStack {
             List {
-                Section(header: HeaderLabel(text: "Larp", icon: "sparkles")) {
-                    NavigationLink("Effects & Customization", destination: RemoteView(mgr: mgr))
-                        .disabled(!mgr.rcready)
-                    NavigationLink("Icon Shapes", destination: IconShapesView(mgr: mgr))
-                        .disabled(!mgr.rcready)
-                    NavigationLink("iPad Dock", destination: FloatingDockView(mgr: mgr))
-                        .disabled(!mgr.rcready)
-                    NavigationLink("Drag Coefficient", destination: DragCoefficientView(mgr: mgr))
-                        .disabled(!mgr.rcready)
+                Section(header: HeaderLabel(text: "Appearance", icon: "paintbrush")) {
+                    tweak("sparkles", .indigo, "Effects & Customization", "Snow, gravity, island glow, colors",
+                          locked: !mgr.rcready) { RemoteView(mgr: mgr) }
+                    tweak("app.dashed", .blue, "Icon Shapes", "Shape and corners of app icons",
+                          locked: !mgr.rcready) { IconShapesView(mgr: mgr) }
+                    tweak("drop.fill", .cyan, "Liquid Glass", "Glassy system interface",
+                          locked: !mgr.vfsready) { LiquidGlassView() }
+                    tweak("dock.rectangle", .teal, "iPad Dock", "More icons in the dock",
+                          locked: !mgr.rcready) { FloatingDockView(mgr: mgr) }
+                    tweak("hand.draw", .mint, "Drag Coefficient", "Icon drag physics",
+                          locked: !mgr.rcready) { DragCoefficientView(mgr: mgr) }
+                    tweak("textformat", .pink, "Font Overwrite", "Replace the system font",
+                          locked: !mgr.vfsready) { FontPicker(mgr: mgr) }
+                    tweak("paintpalette.fill", .orange, "SystemColor Patcher", "Recolor system colors",
+                          locked: !mgr.sbxready || !mgr.vfsready) { SystemColor(mgr: mgr) }
                 }
-                Section(header: HeaderLabel(text: "SpringBoard", icon: "house")) {
-                    NavigationLink("Liquid Glass", destination: LiquidGlassView())
-                        .disabled(!mgr.vfsready)
 
-                }
-                
                 Section(header: HeaderLabel(text: "Lock Screen", icon: "lock")) {
-                    NavigationLink("Passcode Theme", destination: PasscodeView(mgr: mgr))
-                        .disabled(!mgr.sbxready)
+                    tweak("lock.rectangle.stack.fill", .gray, "Passcode Theme", "Custom passcode screen",
+                          locked: !mgr.sbxready) { PasscodeView(mgr: mgr) }
                 }
-                
+
                 Section(header: HeaderLabel(text: "Apps", icon: "app")) {
-                    NavigationLink("Card Overwrite", destination: CardView())
-                        .disabled(!mgr.vfsready)
-                    NavigationLink("App Decrypt", destination: DecryptView())
-                        .disabled(!mgr.sbxready)
-                    NavigationLink("3 App Bypass", destination: AppsView())
-                        .disabled(!mgr.sbxready)
-                    NavigationLink("Unblacklist", destination: WhitelistView())
-                        .disabled(!mgr.sbxready)
-                    NavigationLink("JIT Enabler", destination: JitView())
-                        .disabled(!mgr.sbxready)
-                    NavigationLink("Camera Tweaks", destination: CameraTweaksView(mgr: mgr))
-                        .disabled(!mgr.sbxready && !mgr.vfsready)
+                    tweak("rectangle.on.rectangle", .blue, "Card Overwrite", "Replace app cards",
+                          locked: !mgr.vfsready) { CardView() }
+                    tweak("lock.open.fill", .green, "App Decrypt", "Decrypt apps (for devs)",
+                          locked: !mgr.sbxready) { DecryptView() }
+                    tweak("app.badge", .purple, "3 App Bypass", "Bypass the 3-app limit",
+                          locked: !mgr.sbxready) { AppsView() }
+                    tweak("checkmark.shield.fill", .green, "Unblacklist", "Re-enable blacklisted apps",
+                          locked: !mgr.sbxready) { WhitelistView() }
+                    tweak("bolt.fill", .yellow, "JIT Enabler", "Faster app launches",
+                          locked: !mgr.sbxready) { JitView() }
+                    tweak("camera.fill", .gray, "Camera Tweaks", "Hidden camera switches",
+                          locked: !mgr.sbxready && !mgr.vfsready) { CameraTweaksView(mgr: mgr) }
                 }
-                
+
                 Section(header: HeaderLabel(text: "User Interface", icon: "eye")) {
-                    NavigationLink("Animation Tweaks", destination: AnimationTweaksView(mgr: mgr))
-                        .disabled(!mgr.sbxready && !mgr.vfsready)
-                    NavigationLink("dirtyZero", destination: dirtyZeroView())
-                        .disabled(!mgr.vfsready)
-                    NavigationLink("Show Hidden Icons", destination: ShowHiddenIconsView(mgr: mgr))
-                        .disabled(!mgr.sbxready && !mgr.vfsready)
-                    NavigationLink("MobileGestalt", destination: GestaltView(mgr: mgr))
-                        .disabled(!mgr.sbxready)
-                    NavigationLink("Font Overwrite", destination: FontPicker(mgr: mgr))
-                        .disabled(!mgr.vfsready)
-                    NavigationLink("SystemColor Patcher", destination: SystemColor(mgr: mgr))
-                        .disabled(!mgr.sbxready || !mgr.vfsready)
+                    tweak("wand.and.rays", .indigo, "Animation Tweaks", "System animation switches",
+                          locked: !mgr.sbxready && !mgr.vfsready) { AnimationTweaksView(mgr: mgr) }
+                    tweak("number", .teal, "dirtyZero", "MobileGestalt-free tweaks",
+                          locked: !mgr.vfsready) { dirtyZeroView() }
+                    tweak("eye.fill", .blue, "Show Hidden Icons", "Reveal hidden system icons",
+                          locked: !mgr.sbxready && !mgr.vfsready) { ShowHiddenIconsView(mgr: mgr) }
+                    tweak("cpu", .gray, "MobileGestalt", "Device capability flags",
+                          locked: !mgr.sbxready) { GestaltView(mgr: mgr) }
                 }
-                
+
                 Section(header: HeaderLabel(text: "System", icon: "gear")) {
-                    NavigationLink("System Tweaks", destination: SystemTweaksView(mgr: mgr))
-                        .disabled(!mgr.sbxready && !mgr.vfsready)
-                    NavigationLink("Flag Flipper", destination: FeatureFlagsView(mgr: mgr))
-                        .disabled(!mgr.sbxready && !mgr.vfsready)
-                    NavigationLink("VarClean", destination: VarCleanView())
-                        .disabled(!mgr.sbxready)
-                    NavigationLink("Custom Overwrite", destination: CustomView(mgr: mgr))
-                        .disabled(!mgr.vfsready)
-                    NavigationLink("OTA Updates", destination: OTAView(mgr: mgr))
-                    NavigationLink("Screen Time", destination: ScreenTimeView(mgr: mgr))
+                    tweak("gearshape.2.fill", .gray, "System Tweaks", "Hidden SpringBoard switches",
+                          locked: !mgr.sbxready && !mgr.vfsready) { SystemTweaksView(mgr: mgr) }
+                    tweak("flag.fill", .red, "Flag Flipper", "Experimental feature flags",
+                          locked: !mgr.sbxready && !mgr.vfsready) { FeatureFlagsView(mgr: mgr) }
+                    tweak("trash.fill", .orange, "VarClean", "Clean /var leftovers",
+                          locked: !mgr.sbxready) { VarCleanView() }
+                    tweak("doc.badge.gearshape", .brown, "Custom Overwrite", "Overwrite any file",
+                          locked: !mgr.vfsready) { CustomView(mgr: mgr) }
+                    tweak("arrow.triangle.2.circlepath", .blue, "OTA Updates", "Manage software updates",
+                          locked: false) { OTAView(mgr: mgr) }
+                    tweak("hourglass", .indigo, "Screen Time", "Screen Time controls",
+                          locked: false) { ScreenTimeView(mgr: mgr) }
                 }
 
-                Section(header: HeaderLabel(text: "Lara", icon: "puzzlepiece.extension")) {
-                    NavigationLink("Tweak Loader", destination: LaraLoaderScreen())
-                }
-                
                 Section(header: HeaderLabel(text: "Cyanide Ports", icon: "shippingbox")) {
-                    NavigationLink("Home / SpringBoard / Lock Screen", destination: CyanideHomeTweaksView(mgr: mgr))
-                        .disabled(!mgr.dsready)
-                    NavigationLink("Status / Theming / System", destination: CyanideStatusHubView(mgr: mgr))
-                        .disabled(!mgr.dsready)
-                    NavigationLink("Tools & JS Tweaks", destination: CyanideToolsView())
-                        .disabled(!mgr.dsready)
+                    tweak("house.fill", .blue, "Home / SpringBoard / Lock Screen", "Home, SpringBoard, Lock Screen",
+                          locked: !mgr.dsready) { CyanideHomeTweaksView(mgr: mgr) }
+                    tweak("paintbrush.fill", .pink, "Status / Theming / System", "Status bar, theming, system",
+                          locked: !mgr.dsready) { CyanideStatusHubView(mgr: mgr) }
+                    tweak("wrench.and.screwdriver.fill", .gray, "Tools & JS Tweaks", "Tools and JS tweaks",
+                          locked: !mgr.dsready) { CyanideToolsView() }
                 }
 
-                NavigationLink("Extra Tools", destination: ToolsView())
+                Section(header: HeaderLabel(text: "More", icon: "ellipsis.circle")) {
+                    tweak("puzzlepiece.extension.fill", .green, "Tweak Loader", "Load Lara tweaks",
+                          locked: false) { LaraLoaderScreen() }
+                    tweak("hammer.fill", .gray, "Extra Tools", "ASLR, tokens, process crasher",
+                          locked: false) { ToolsView() }
+                }
             }
             .disabled(!mgr.dsready)
             .navigationTitle("Tweaks")
-
         }
+    }
+
+    /// One tweak entry: keeps the original NavigationLink destination and the
+    /// readiness gate, but shows an icon, a one-line description and a clear
+    /// "needs setup" state instead of a bare greyed-out row.
+    @ViewBuilder
+    private func tweak<Destination: View>(_ icon: String, _ color: Color,
+                                          _ title: String, _ subtitle: String,
+                                          locked: Bool,
+                                          @ViewBuilder destination: () -> Destination) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            TweakRowLabel(icon: icon, color: color, title: title, subtitle: subtitle, locked: locked)
+        }
+        .disabled(locked)
+    }
+}
+
+private struct TweakRowLabel: View {
+    let icon: String
+    let color: Color
+    let title: String
+    let subtitle: String
+    let locked: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(locked ? Color.gray.opacity(0.45) : color)
+                .frame(width: 30, height: 30)
+                .overlay(Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.white))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L(title))
+                    .foregroundColor(locked ? .secondary : .primary)
+                Text(L(subtitle))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+
+            if locked {
+                Spacer()
+                HStack(spacing: 4) {
+                    Image(systemName: "lock.fill")
+                    Text(L("Needs setup"))
+                }
+                .font(.caption2)
+                .foregroundColor(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
     }
 }
