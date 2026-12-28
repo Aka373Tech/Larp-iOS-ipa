@@ -66,6 +66,9 @@ final class laramgr: ObservableObject {
     // Not observed by any view; keeping it out of @Published avoids invalidating
     // every mgr observer on each log line. Bounded because LogsView uses lara.log.
     var log: String = ""
+    private let pendingLogLock = NSLock()
+    private var pendingLogLines: [String] = []
+    private var logFlushScheduled = false
     @Published var hasOffsets: Bool = false
     @Published var dsrunning: Bool = false
     @Published var dsready: Bool = false
@@ -321,10 +324,27 @@ final class laramgr: ObservableObject {
     }
 
     func logmsg(_ message: String) {
-        DispatchQueue.main.async {
-            self.appendLog(message)
-            globallogger.log(message)
+        pendingLogLock.lock()
+        pendingLogLines.append(message)
+        let shouldSchedule = !logFlushScheduled
+        if shouldSchedule { logFlushScheduled = true }
+        pendingLogLock.unlock()
+        if shouldSchedule {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+                self?.flushLogs()
+            }
         }
+    }
+
+    private func flushLogs() {
+        pendingLogLock.lock()
+        let lines = pendingLogLines
+        pendingLogLines.removeAll(keepingCapacity: true)
+        logFlushScheduled = false
+        pendingLogLock.unlock()
+        guard !lines.isEmpty else { return }
+        appendLog(lines.joined(separator: "\n"))
+        globallogger.logBatch(lines)
     }
     
     func kread64(address: UInt64) -> UInt64 {

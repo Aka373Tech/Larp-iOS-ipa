@@ -2,6 +2,7 @@
 
 - Lara F2: https://github.com/Ping-2o/lara-f2
 - Updated baseline: upstream main `389e7ee` / v1.1.3.
+- Reviewed `terminus-only` at `57f0b45` / v2.0.4; Larp carries its independent batched log UI change, while retaining the v1.1.3 runtime.
 - Previous custom fork baseline: v1.0.27. Build 290 carries its cosmetic features onto v1.0.31.
 - FlexClock source/artwork reference: https://github.com/tr3tol/FlexClock, commit `d83bab703d5ea2b99c4cbbc574a1ad53b43e4d55`.
 

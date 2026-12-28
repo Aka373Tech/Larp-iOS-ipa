@@ -146,6 +146,12 @@ class Logger: ObservableObject {
     }
 
     func log(_ message: String) {
+        logBatch([message])
+    }
+
+    func logBatch(_ messages: [String]) {
+        guard !messages.isEmpty else { return }
+        let message = messages.joined(separator: "\n")
         DispatchQueue.main.async {
             let dividersEnabled = !UserDefaults.standard.bool(forKey: self.nobullshitkey)
             if dividersEnabled && self.pendingdivider {
@@ -182,7 +188,7 @@ class Logger: ObservableObject {
             self.lastwasdivider = false
         }
 
-        appendtofile([message])
+        appendtofile(messages)
         emit(message)
     }
 
