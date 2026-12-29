@@ -1,0 +1,47 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "lara.xcodeproj/**"
+      - "scripts/**"
+      - ".github/workflows/build-ipa.yml"
+      - "**/*.swift"
+      - "Package.swift"
+      - "Package.resolved"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project lara.xcodeproj -scheme lara
+
+      - name: Build unsigned IPA
+        run: |
+          chmod +x scripts/build-larp.sh
+          ./scripts/build-larp.sh
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: larp-build-${{ github.run_number }}
+          name: Larp iOS unsigned build ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: false
+          files: |
+            build/Larp-unsigned.ipa
+            build/Larp-unsigned.ipa.sha256
