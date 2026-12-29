@@ -21,8 +21,8 @@ concurrency:
 
 jobs:
   build:
-    # Prefer Intel while GitHub's macOS ARM64 runner pool is capacity-constrained.
-    runs-on: macos-15-intel
+    # Use the standard macOS 15 runner pool instead of the Intel-specific pool.
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - name: Checkout source
