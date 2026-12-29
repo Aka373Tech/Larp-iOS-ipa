@@ -5,43 +5,60 @@ on:
   push:
     branches: [main]
     paths:
-      - "lara.xcodeproj/**"
-      - "scripts/**"
-      - ".github/workflows/build-ipa.yml"
-      - "**/*.swift"
-      - "Package.swift"
-      - "Package.resolved"
+      - 'lara.xcodeproj/**'
+      - 'lara/**'
+      - 'TweakLoader/**'
+      - 'tweaks/**'
+      - 'scripts/build-larp.sh'
+      - '.github/workflows/build-ipa.yml'
 
 permissions:
   contents: write
 
+concurrency:
+  group: larp-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: macos-15
+    timeout-minutes: 60
     steps:
-      - name: Checkout
+      - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Select Xcode
+      - name: Check Xcode toolchain
         run: |
-          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           xcodebuild -version
+          xcodebuild -showsdks
 
-      - name: Resolve Swift packages
+      - name: Resolve project dependencies
         run: xcodebuild -resolvePackageDependencies -project lara.xcodeproj -scheme lara
 
-      - name: Build unsigned IPA
+      - name: Build unsigned IPA using repository script
         run: |
           chmod +x scripts/build-larp.sh
           ./scripts/build-larp.sh
 
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload IPA as workflow artifact
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: larp-build-${{ github.run_number }}
-          name: Larp iOS unsigned build ${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          make_latest: false
-          files: |
+          name: Larp-unsigned-ipa-${{ github.run_number }}
+          path: |
             build/Larp-unsigned.ipa
             build/Larp-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="larp-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" \
+            build/Larp-unsigned.ipa \
+            build/Larp-unsigned.ipa.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Larp iOS unsigned build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automated unsigned IPA build from commit ${GITHUB_SHA}. The IPA must be signed before installation."
