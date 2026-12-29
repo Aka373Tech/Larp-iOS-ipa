@@ -149,6 +149,8 @@ class Logger: ObservableObject {
         logBatch([message])
     }
 
+    // Batch UI/log updates: one main-thread hop and one @Published assignment
+    // per batch instead of per line (prevents SwiftUI update storms).
     func logBatch(_ messages: [String]) {
         guard !messages.isEmpty else { return }
         let message = messages.joined(separator: "\n")
