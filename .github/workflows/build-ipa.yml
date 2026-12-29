@@ -21,8 +21,8 @@ concurrency:
 
 jobs:
   build:
-    # Use the standard macOS 15 runner pool instead of the Intel-specific pool.
-    runs-on: macos-15
+    # Use the newer Intel pool after macOS 15 runners remained unavailable.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - name: Checkout source
